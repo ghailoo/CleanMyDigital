@@ -182,6 +182,39 @@ struct WAVTagWriterTests {
         #expect(metadata.trackNumber == "3")
     }
 
+    /// A WAV whose embedded "id3 " chunk holds a COMM frame too short for
+    /// its own encoding byte and language code. ID3TagEditor *traps* on that
+    /// — `try?` doesn't help — so before the guard reached the writers this
+    /// took the whole app down mid-apply. Crashes the test run if it regresses.
+    @Test func writesOverATruncatedCommentFrameInsteadOfTrapping() throws {
+        let wavURL = try Self.makeTestWAV()
+        defer { try? FileManager.default.removeItem(at: wavURL) }
+
+        // ID3v2.3 tag, 26 bytes of frames: a normal TIT2, then a COMM whose
+        // 3-byte body can't even hold its own language code. The TIT2 has to
+        // be there — ID3TagEditor skips a frame that fills the whole tag, so
+        // the broken one is only reached when something precedes it.
+        let truncatedTag: [UInt8] = [
+            0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1A,
+            0x54, 0x49, 0x54, 0x32, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00,
+            0x00, 0x48, 0x69,
+            0x43, 0x4F, 0x4D, 0x4D, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00,
+            0x00, 0x65, 0x6E,
+        ]
+        #expect(!ID3ChunkMetadata.isWellFormed(truncatedTag))
+        #expect(ID3ChunkMetadata.tag(in: truncatedTag) == nil)
+
+        var chunks = try RIFFStream.parseChunks(in: [UInt8](try Data(contentsOf: wavURL)))
+        chunks.append(RIFFChunk(id: "id3 ", data: truncatedTag))
+        try Data(RIFFStream.buildFile(chunks: chunks)).write(to: wavURL)
+
+        var changes = TagChanges()
+        changes.title = "Survived"
+        try WAVTagWriter.write(changes, to: wavURL)
+
+        #expect(try Self.listInfoFields(of: wavURL)["INAM"] == "Survived")
+    }
+
     // MARK: - Helpers
 
     private static func dataChunk(of url: URL) throws -> [UInt8] {

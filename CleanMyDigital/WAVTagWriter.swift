@@ -33,12 +33,7 @@ enum WAVTagWriter {
 
         let id3Index = chunks.firstIndex { RIFFStream.isID3Chunk($0) }
         let editor = ID3TagEditor()
-        let existingTag: ID3Tag?
-        if let id3Index {
-            existingTag = try? editor.read(mp3: Data(chunks[id3Index].data))
-        } else {
-            existingTag = nil
-        }
+        let existingTag = id3Index.flatMap { ID3ChunkMetadata.tag(in: chunks[$0].data) }
         let newTag = ID3TagBuilder.build(changes: changes, existing: existingTag)
         let newID3Data: Data
         do {

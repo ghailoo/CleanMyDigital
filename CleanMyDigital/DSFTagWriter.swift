@@ -29,11 +29,8 @@ enum DSFTagWriter {
         var audioPrefix = Array(bytes[0..<audioPrefixEnd])
 
         let editor = ID3TagEditor()
-        let existingTag: ID3Tag?
-        if let pointer = header.metadataPointer {
-            existingTag = try? editor.read(mp3: Data(bytes[pointer...]))
-        } else {
-            existingTag = nil
+        let existingTag = header.metadataPointer.flatMap {
+            ID3ChunkMetadata.tag(in: Array(bytes[$0...]))
         }
 
         let newTag = ID3TagBuilder.build(changes: changes, existing: existingTag)

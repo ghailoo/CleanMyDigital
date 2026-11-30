@@ -20,8 +20,7 @@ enum ID3ChunkMetadata {
         // `try?` can't catch it — a damaged "ID3 " chunk in a WAV crashed the
         // whole scan. Structure is checked here first; anything suspect is
         // skipped, leaving the file's other metadata sources untouched.
-        guard isWellFormed(id3ChunkData),
-              let tag = try? ID3TagEditor().read(mp3: Data(id3ChunkData)) else { return }
+        guard let tag = tag(in: id3ChunkData) else { return }
 
         if let f = tag.frames[.title] as? ID3FrameWithStringContent { metadata.title = f.content }
         if let f = tag.frames[.artist] as? ID3FrameWithStringContent { metadata.artist = f.content }
@@ -41,6 +40,15 @@ enum ID3ChunkMetadata {
         if let picture = tag.frames[.attachedPicture(.frontCover)] as? ID3FrameAttachedPicture {
             metadata.artworkData = picture.picture
         }
+    }
+
+    /// The ID3 tag in `bytes`, or nil when there isn't a readable one. The
+    /// only safe way to read an existing tag anywhere in the app: a damaged
+    /// tag makes `ID3TagEditor` trap rather than throw, so `try?` on its own
+    /// can't stop it taking the process with it.
+    static func tag(in bytes: [UInt8]) -> ID3Tag? {
+        guard isWellFormed(bytes) else { return nil }
+        return try? ID3TagEditor().read(mp3: Data(bytes))
     }
 
     /// Walks the tag header and every frame header, checking that each one

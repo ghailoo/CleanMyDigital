@@ -14,10 +14,18 @@ enum MP3TagWriter {
         let editor = ID3TagEditor()
 
         let existingTag: ID3Tag?
-        do {
-            existingTag = try editor.read(mp3: originalData)
-        } catch {
-            throw TagWriteError.malformedFile("Existing ID3 tag couldn't be parsed")
+        if originalData.starts(with: [0x49, 0x44, 0x33]),
+           !ID3ChunkMetadata.isWellFormed([UInt8](originalData)) {
+            // A structurally broken tag traps inside ID3TagEditor instead of
+            // throwing, so it would never reach the catch below. The new tag
+            // gets built from the changes alone rather than killing the app.
+            existingTag = nil
+        } else {
+            do {
+                existingTag = try editor.read(mp3: originalData)
+            } catch {
+                throw TagWriteError.malformedFile("Existing ID3 tag couldn't be parsed")
+            }
         }
 
         let newTag = ID3TagBuilder.build(changes: changes, existing: existingTag)

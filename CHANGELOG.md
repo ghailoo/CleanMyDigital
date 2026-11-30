@@ -1,6 +1,19 @@
 # Changelog
 
-Every release, newest first. The current version is **1.9.1**.
+Every release, newest first. The current version is **1.9.2**.
+
+---
+
+## What's new in 1.9.2
+
+- **Fixed a crash when applying metadata to a WAV, AIFF, MP3 or DSF file whose existing
+  ID3 tag is damaged.** Some files carry a truncated comment or lyrics frame — one too
+  short to hold even its own language code. The tag-reading library *traps* on those
+  rather than reporting an error, so there was nothing to catch: the app died mid-apply
+  and whatever was left in the list went unwritten.
+- The structural check that already protected scanning now guards every write path too,
+  so a damaged tag is skipped and rebuilt from the found match instead of taking the app
+  down. Nothing else about the file is touched.
 
 ---
 
